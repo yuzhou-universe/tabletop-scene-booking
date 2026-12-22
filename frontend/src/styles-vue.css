@@ -1,0 +1,6 @@
+/* Vue 外壳的少量适配：图标组件内联、布局预览去掉包裹层、打印与弹窗保持原样式。 */
+.app-icon { display: inline-flex; align-items: center; justify-content: center; flex: none; line-height: 0; }
+.layout-preview { display: contents; }
+.type-icon-wrap { display: inline-flex; align-items: center; }
+#app > .boot-screen { min-height: 56vh; }
+

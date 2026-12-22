@@ -6,7 +6,7 @@ from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 DATA_DIR = PROJECT_ROOT / "data"
-FRONTEND_DIR = PROJECT_ROOT / "frontend"
+FRONTEND_DIR = PROJECT_ROOT / "frontend" / "dist"
 
 # 可用环境变量 GAME_BOOKING_DATABASE 指向独立测试数据库。
 DEFAULT_DB_PATH = DATA_DIR / "game_booking.db"

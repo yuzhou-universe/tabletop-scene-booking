@@ -1,0 +1,1 @@
+import{x as o}from"./ui-TjOK-gO6.js";const s=o([]);let a=0;function d(i){const t=s.findIndex(e=>e.id===i);t>=0&&s.splice(t,1)}function f(i,t="info",e=4200){const n=++a;for(s.push({id:n,message:String(i??""),type:t});s.length>4;)s.shift();return window.setTimeout(()=>d(n),e),n}export{d,f as s,s as t};

@@ -1,0 +1,20 @@
+{
+  "name": "huibe-tabletop-frontend",
+  "private": true,
+  "version": "2.0.0",
+  "type": "module",
+  "description": "Vue 3 SPA for 回合桌游 · 场景预约",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "vue": "3.5.48",
+    "vue-router": "4.6.5"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "6.1.2",
+    "vite": "7.3.8"
+  }
+}

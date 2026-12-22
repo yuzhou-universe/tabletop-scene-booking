@@ -2,9 +2,9 @@
 
 一个单场景、多角色的桌面游戏场景预约系统：游客为大厅提报「心仪摆放偏好」，为包厢选择模板或自行定制布局；商家维护基准布局、包厢、模板并处理预约，确认后生成可打印、可导出 JSON 的工作人员摆放单；管理员审核模板、管理异常预约并查看统计与审计日志。
 
-- 前端：原生 HTML + CSS + JavaScript（ES Modules、hash 路由），**无前端构建步骤、无框架依赖**
+- 前端：**Vue 3.5（Composition API + `<script setup>` 单文件组件）+ Vue Router 4 + Vite 7**，hash 路由；不引入第三方 UI 组件库或拖拽库，样式与布局算法在仓库内
 - 后端：Python FastAPI + SQLite + SQLAlchemy 2 + Pydantic 2 + JWT（PyJWT）
-- 布局编辑器：SVG + Pointer Events，不依赖拖拽/图形库；FastAPI 同时托管 `/static` 与首页
+- 布局编辑器：Vue 组件（`LayoutEditor.vue`）+ SVG + Pointer Events，不依赖拖拽/图形库；Vite 生产构建在 `frontend/dist/`（已提交），由 FastAPI 挂载在 `/static` 并托管首页；运行时不需要 Node.js
 
 ---
 
@@ -54,6 +54,31 @@ python -m uvicorn backend.main:app --reload
 - 脚本均等价于用当前虚拟环境的 Python 执行 `-m uvicorn backend.main:app --reload`，多余参数会转交给 uvicorn，例如 `./start.ps1 --port 8010`。
 
 > 本仓库开发环境是 Windows 11 + Python 3.12.14。若你的虚拟环境里没有生成 `uvicorn.exe`，使用 `python -m uvicorn ...` 即可；两者完全等价。
+
+### 前端开发与重新构建（可选）
+
+平时的运行 / 验收只需要 Python 与已提交的 `frontend/dist/`。如果要改 Vue 源码，需要 Node.js 20.19+（或 22.12+）与 npm：
+
+```powershell
+# 终端 A（仓库根目录）：先启动 FastAPI，供 Vite 代理 /api
+.\.venv\Scripts\python.exe -m uvicorn backend.main:app --reload
+
+# 终端 B（另一个终端）：启动 Vite 开发服务器
+cd frontend
+npm ci        # 首次安装或锁文件变化时
+npm run dev   # 按终端地址打开，通常为 http://127.0.0.1:5173/static/
+```
+
+- `vite.config.js` 的 base 是 `/static/`，并把 `/api` 代理到 `http://127.0.0.1:8000`；开发模式下仍使用同一个 FastAPI 后端与 SQLite 数据。
+- 改完代码后重新生成生产构建（会清空并重写 `frontend/dist/`），再刷新由 uvicorn 托管的页面：
+
+```powershell
+cd frontend
+npm run build   # 当前环境实测：Vite 7.3.8，69 个模块，约 1 秒
+```
+
+- 技术栈：Vue 3.5 + Vue Router 4 + Vite 7 + `@vitejs/plugin-vue`；入口 `frontend/index.html` → `src/main.js` → `src/App.vue` → `src/router/index.js`。前端通过 `src/lib/api.js` 的 `fetch` 调用后端 REST API，并使用 `localStorage` 保存 JWT。
+- `frontend/dist/` 已纳入版本控制，克隆后可直接运行 uvicorn，无需先执行 `npm install`。旧的原生 `frontend/js`、`frontend/css`、`frontend/assets` 已随迁移移除。
 
 ### 数据库、seed 与重置
 
@@ -186,7 +211,7 @@ Remove-Item data\game_booking.db, data\game_booking.db-wal, data\game_booking.db
 
 ## 5. 前端路由与页面
 
-前端是纯静态文件，浏览器直接加载 `/static/js/app.js` 等 ES Modules；hash 变化不会触发服务器 404。
+前端是 Vue 3 单页应用：`frontend/src/main.js` 用 `createApp` 挂载 `App.vue`，`vue-router` 使用 hash history 和按角色的路由守卫。Vite 在 `frontend/vite.config.js` 中以 `/static/` 为 base，把生产构建输出到 `frontend/dist/`；FastAPI 将 `frontend/dist` 挂载在 `/static` 并把 `/` 的请求返回 `dist/index.html`。因此仍是 uvicorn 单进程启动，但加载的是带内容哈希的 `dist/assets/*` 构建文件。
 
 | hash 路由 | 页面 | 角色 |
 |---|---|---|
@@ -283,6 +308,8 @@ SQLAlchemy 模型在 `backend/models.py`：
 
 测试 fixture 使用 `backend/tests/_pytest_tmp_*` 临时库，结束时自动 dispose engine 并清理；正常不会残留。
 
+Vue 3 迁移后已重新执行：`npm --prefix frontend run build`（Vite 7.3.8，69 个模块）、以上 13 个 pytest 全部通过，以及无头 Chrome 真实浏览器走查：三角色导航与路由守卫、游客大厅拖拽 / 旋转 / 库存与重叠阻断 / 提交、包厢模板 / 自定义 / 冲突、商家确认 / 打印 / 导出 / 登记打印、模板提交 → 管理员上架 → 游客可见、要求调整 → 游客改稿重提、管理员取消与审计、商家库存与包厢编辑后的刷新持久化。`npm run dev` 与 `/api` 代理也已实际验证。
+
 ### 7.2 手动验收步骤（无头 Chrome 已按以下路径做过完整走查）
 
 > 如需重复完整验收，建议先按 §1 重置演示库。选择日期时请选不被示例预约占用的未来日期，避免 seed 中的示例占用库存 / 包厢时段。
@@ -350,17 +377,21 @@ SQLAlchemy 模型在 `backend/models.py`：
 │  │  └─ admin.py            # 管理员用户、模板审核、预约异常处理、审计、统计
 │  └─ tests/                 # pytest（conftest + helpers + 3 个测试文件）
 ├─ frontend/
-│  ├─ index.html             # 单页壳，加载 /static/css/styles.css 与 module app.js
-│  ├─ css/styles.css         # 统一设计变量、组件、响应式、打印样式
-│  ├─ assets/favicon.svg
-│  └─ js/
-│     ├─ app.js              # hash 路由、角色守卫、布局外壳、登录状态
-│     ├─ api.js              # fetch 封装、Bearer token、带鉴权下载
-│     ├─ ui.js               # 图标、徽章、弹窗、toast、状态文案、格式化
-│     ├─ icons.js            # 内联 SVG 图标集
-│     ├─ layout.js           # 只读 SVG 渲染、网格、分析、countLayout、findFreeSpot
-│     ├─ editor.js           # SVG 布局编辑器（Pointer Events 拖拽 / 旋转 / 键盘 / 校验）
-│     └─ pages/              # auth, home, hall, rooms, reservations, merchant*, admin, print, template-editor
+│  ├─ index.html             # Vite HTML 入口（加载 /src/main.js）
+│  ├─ package.json           # Vue 3.5 / Vue Router 4 / Vite 7 / @vitejs/plugin-vue
+│  ├─ package-lock.json
+│  ├─ vite.config.js         # plugin-vue、base='/static/'、outDir='dist'、/api 开发代理
+│  ├─ public/assets/favicon.svg
+│  ├─ src/
+│  │  ├─ main.js             # createApp、router、bootstrapAuth、全局 401 处理
+│  │  ├─ App.vue             # RouterView + SiteHeader/SiteFooter + ToastHost/ConfirmHost
+│  │  ├─ router/index.js     # createWebHashHistory、按角色路由守卫
+│  │  ├─ stores/             # auth / toast / confirm 响应式 store
+│  │  ├─ lib/                # api.js（fetch/Bearer/下载）、ui.js（格式化/状态元数据）、layout.js（SVG/几何）、icons.js、modal.js
+│  │  ├─ styles.css / styles-vue.css   # 设计变量、组件、响应式、打印样式与 Vue 补充样式
+│  │  ├─ components/         # SiteHeader、LayoutEditor、LayoutPreview、AppModal、ConfirmHost、ToastHost 等
+│  │  └─ views/              # HomeView、AuthView、HallView、RoomsView、RoomDetailView、ReservationsView、ReservationDetailView、PrintView、Merchant*View、TemplateEditorView、Admin*View、AuditLogView、ProblemView
+│  └─ dist/                  # 已提交的 Vite 生产构建（FastAPI 静态托管 frontend/dist）
 ├─ data/                     # 运行时 SQLite（已 gitignore）
 ├─ requirements.txt
 ├─ pytest.ini
@@ -387,6 +418,7 @@ SQLAlchemy 模型在 `backend/models.py`：
 - **无防暴力破解 / 限流 / CSP 等生产级加固**；只适合本地演示与课程验收。
 - **未在 macOS/Linux 做运行时 E2E**：前端与后端代码跨平台，但实际浏览器验收和 pytest 在 Windows 上完成；`start.sh` 提供等价启动入口。
 - 界面文案为简体中文，面向桌面浏览器；移动端有响应式布局但没有专门为触屏旋转手柄做无障碍优化。
+- **前端架构**：当前前端为 Vue 3 SPA，旧的原生 JS 页面已删除，不提供双前端切换。运行时只依赖已提交的 `frontend/dist`；修改源码或运行开发服务器时需 Node.js 20.19+ 与 npm。
 
 ---
 
@@ -394,7 +426,7 @@ SQLAlchemy 模型在 `backend/models.py`：
 
 - **`uvicorn` 不是可识别命令**：在虚拟环境中用 `python -m uvicorn backend.main:app --reload`，或用 `./start.ps1` 自动定位 `.venv` 的 Python。
 - **`8000` 端口被占用**：`python -m uvicorn backend.main:app --reload --port 8010`，然后访问 http://127.0.0.1:8010/ 。
-- **页面旧样式 / 旧脚本**：强制刷新（Ctrl+Shift+R）。本项目无打包与缓存破坏后缀；`--reload` 仅热重启后端，静态文件修改后刷新浏览器即可。
+- **页面仍是旧版本 / 改代码没生效**：Vite 会为 `dist/assets/*` 生成带内容哈希的文件名。修改 `frontend/src` 后先执行 `npm run build`，再刷新由 uvicorn 托管的页面；`--reload` 只热重启后端，不会自动重跑 Vite 构建。使用 `npm run dev` 时则由 Vite HMR 即时更新。必要时强制刷新（Ctrl+Shift+R）。
 - **想从未登录状态开始**：浏览器开发者工具清除 localStorage 的 `huibe.token` / `huibe.user`，或点右上角退出。
 - **PowerShell 不允许运行脚本**：`Set-ExecutionPolicy -Scope Process Bypass` 后运行 `./start.ps1`，或直接使用上面的 `python -m uvicorn ...` 命令。
 - **数据库似乎损坏或想重新演示**：停服务，删除 `data/game_booking.db*`，重启自动重建并 seed。

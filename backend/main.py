@@ -79,7 +79,7 @@ if FRONTEND_DIR.is_dir():
 def index():
     index_file = FRONTEND_DIR / "index.html"
     if not index_file.is_file():
-        return JSONResponse(status_code=503, content={"detail": "前端尚未构建：缺少 frontend/index.html"})
+        return JSONResponse(status_code=503, content={"detail": "前端尚未构建：缺少 frontend/dist/index.html，请在 frontend 目录运行 npm run build"})
     return FileResponse(index_file)
 
 

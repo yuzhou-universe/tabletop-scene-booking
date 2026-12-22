@@ -1,0 +1,1 @@
+import{b as a,c as n,d as e,t as o}from"./ui-TjOK-gO6.js";const r={class:"loading-block",role:"status"},c={__name:"LoadingBlock",props:{text:{type:String,default:"正在加载…"}},setup(s){return(l,t)=>(a(),n("div",r,[t[0]||(t[0]=e("span",{class:"spinner","aria-hidden":"true"},null,-1)),e("span",null,o(s.text),1)]))}};export{c as _};
